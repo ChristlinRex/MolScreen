@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+backend/data/
+node_modules/
+frontend/dist/
+.vercel/
+*.sqlite3
+
+# secrets
+key.txt
+**/key.txt
+*.key
