@@ -30,6 +30,7 @@ React (Vite, TS)  ──X-API-Key──▶  FastAPI + SlowAPI
 | **Tool registry drives the planner schema.** | Adding a screen = registering one function; the planner's `checks` enum updates itself. |
 | **Structured outputs, not forced tool calls.** | The 5.5-generation models reject forced `tool_choice`; `output_config.format` JSON schemas are the supported path. |
 | **Spend protection in layers.** | Shared password, per-IP rate limit (wrong-password attempts count too), daily USD budget, per-request LLM call cap, input and compound caps, and a console spend limit as the backstop. |
+| **No secret in the frontend.** | The password is typed by the user and held in `sessionStorage` only; nothing sensitive is ever placed in a `VITE_` variable or the JS bundle. |
 
 ### Definitions used
 
@@ -86,21 +87,3 @@ python -m evals.run --config baseline --config planner_sonnet --config no_fallba
 ```
 
 This calls the live APIs and spends credits, so `--max-usd` is a hard stop. Results land in `evals/results/`; commit `summary.json` and the in-app audit page shows the table and a cost-vs-pass-rate chart. Configurations: `baseline`, `planner_sonnet` (stronger planner), `no_fallbacks` (skip deterministic name fallbacks), `no_repair` (no LLM repair), `no_numcheck` (no number check).
-
-## Deploy (one Render service)
-
-A single Docker web service serves both the API and the built React app from the same origin, so there is no CORS setup and no second host. The root `Dockerfile` builds the frontend in a Node stage, then copies it into the Python image (`STATIC_DIR`). `render.yaml` is a Blueprint for it.
-
-1. Push the repo to GitHub (`.env` and `key.txt` are gitignored and dockerignored).
-2. Render dashboard: **New > Blueprint**, pick the repo. It reads `render.yaml` (Docker, free plan, health check `/api/health`).
-3. When prompted, set the two secrets: `ANTHROPIC_API_KEY` and `APP_PASSWORD` (use a long random string; this is the password you email to users).
-4. After the first deploy, open the `https://<name>.onrender.com` URL and log in.
-
-Other settings are in `render.yaml`: `DAILY_BUDGET_USD` (in-memory daily cap, resets on restart) and `TRUST_FORWARDED_FOR=true` (the rate limiter reads the client IP from Render's proxy header).
-
-**Free plan caveats**
-- The service sleeps after about 15 minutes without traffic; the next request waits for a cold start. An external pinger (for example UptimeRobot, HTTP monitor, 10-minute interval, URL `/api/health`) keeps it awake. Check Render's current free-instance hours and acceptable-use terms before relying on this.
-- Rate-limit counters, the daily budget and the telemetry SQLite file live on an ephemeral disk and reset on every restart or redeploy. The Anthropic console spend limit is the real backstop, so set one.
-- Never put a secret in a `VITE_` variable. The password is typed by the user and kept in `sessionStorage` only.
-
-For local development against a separately served frontend, set `VITE_API_BASE_URL` and `ALLOWED_ORIGINS` as in `.env.example`.
